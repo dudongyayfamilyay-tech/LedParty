@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="fil">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Led Party Visualiser - v2.2 Bluetooth</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;overflow:hidden;background:#05010f;font-family:system-ui,sans-serif;color:#fff}
+#stage{position:fixed;inset:0;background:#05010f}
+#gl,#cv{position:absolute;inset:0;width:100%;height:100%}
+#cv{display:none}
+#ledWall{position:absolute;inset:0;display:grid;grid-template-columns:repeat(14,1fr);grid-template-rows:repeat(8,1fr);gap:6px;padding:10px;z-index:2;pointer-events:none}
+.led{border-radius:50%;background:#222}
+#disco{position:absolute;inset:0;z-index:3;pointer-events:none;mix-blend-mode:screen;overflow:hidden}
+.beam{position:absolute;top:-10%;width:160px;height:120%;transform-origin:top center;opacity:.5;clip-path:polygon(45% 0,55% 0,100% 100%,0 100%)}
+#center{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:6;width:min(94vw,620px);text-align:center;max-height:94vh;overflow:auto}
+.glass{background:rgba(255,255,255,.10);backdrop-filter:blur(18px) saturate(160%);-webkit-backdrop-filter:blur(18px) saturate(160%);border:1px solid rgba(255,255,255,.28);border-radius:28px;box-shadow:0 20px 60px rgba(0,0,0,.45);padding:18px 14px}
+h1{font-size:clamp(22px,6vw,32px);line-height:1.05;text-shadow:0 0 22px #ff00e5,0 0 40px #00e5ff}
+h1 span{display:block;font-size:11px;letter-spacing:3px;color:#ffe95e;margin-top:6px}
+#song{margin-top:8px;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#time{font-size:12px;opacity:.75}
+#mini{height:28px;display:flex;align-items:flex-end;gap:3px;justify-content:center;margin:8px 0}
+#mini i{flex:1;max-width:9px;height:8px;background:linear-gradient(#00e5ff,#ff00e5,#ffe95e);border-radius:4px 4px 0 0}
+.row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:8px}
+button{border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.14);color:#fff;padding:11px 12px;border-radius:999px;font-weight:800;font-size:13px;cursor:pointer;min-width:88px}
+button:active{transform:scale(.96)}
+button.primary{background:linear-gradient(90deg,#ff00e5,#7a00ff,#00e5ff);border:none}
+button.bt{background:linear-gradient(90deg,#0082ff,#00e5ff);border:none}
+input[type=range]{width:100%;accent-color:#ff00e5;margin-top:8px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;text-align:left}
+.grid2 label{font-size:11px;opacity:.85}
+select{width:100%;padding:8px;border-radius:12px;background:rgba(0,0,0,.5);color:#fff;border:1px solid rgba(255,255,255,.3);margin-top:4px}
+.hint{font-size:11px;opacity:.65;margin-top:8px;line-height:1.5}
+#flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:10}
+#top{position:absolute;top:0;left:0;right:0;z-index:7;display:flex;justify-content:space-between;align-items:center;padding:12px;font-size:11px;font-weight:800}
+.pill{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);backdrop-filter:blur(12px);padding:7px 11px;border-radius:999px}
+#btnSettings{width:44px;height:44px;min-width:44px;border-radius:50%;font-size:20px;padding:0;display:none}
+#btBox{display:none;margin-top:12px;text-align:left;background:rgba(0,0,0,.45);border:1px solid rgba(0,229,255,.4);border-radius:18px;padding:12px}
+#btBox h3{font-size:14px;color:#00e5ff}
+#btList{margin-top:8px;display:flex;flex-direction:column;gap:8px;max-height:180px;overflow:auto}
+.btItem{background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.25);border-radius:14px;padding:10px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.btItem b{font-size:13px}
+.btItem small{display:block;opacity:.7;font-size:11px}
+.btItem button{min-width:70px;padding:8px 10px;font-size:12px}
+#btStatus{font-size:12px;margin-top:8px;line-height:1.5;opacity:.9}
+</style>
+</head>
+<body>
+<div id="stage">
+<canvas id="gl"></canvas><canvas id="cv"></canvas>
+<div id="ledWall"></div><div id="disco"></div>
+<div id="top"><span class="pill">● LED PARTY v2.2</span><span class="pill" id="modeLabel">MODE: CIRCLE • <span id="fpsTag">GPU: WEBGL</span></span><button id="btnSettings">⚙️</button></div>
+<div id="center"><div class="glass">
+<h1>LED PARTY VISUALISER<span>TEST • v2.2 • WEBGL GPU + CPU • BLUETOOTH</span></h1>
+<div id="song">Walang tugtog — Pili ka ng music</div>
+<div id="time">00:00 / 00:00</div>
+<div id="mini"></div>
+<div class="row">
+<button class="primary" id="btnPlay">▶ PLAY</button>
+<button id="btnMic">🎤 MIC</button>
+<button id="btnFile">📁 MUSIC</button>
+<button id="btnMode">🔄 MODE</button>
+</div>
+<div class="row">
+<button class="bt" id="btnBT">🔵 BLUETOOTH</button>
+<button id="btnBTGuide">📱 PAANO I-CONNECT?</button>
+</div>
+
+<div id="btBox">
+<h3>🔵 Nearby Bluetooth Devices</h3>
+<div id="btStatus">Pindutin SCAN para maghanap ng speaker / TV.</div>
+<div class="row" style="justify-content:flex-start"><button class="bt" id="btnScan">🔍 SCAN</button><button id="btnClearBT">Clear</button></div>
+<div id="btList"></div>
+<div id="btStatus2" style="font-size:11px;opacity:.7;margin-top:8px;line-height:1.5">Tip: Ang Web Bluetooth sa Chrome ay nakakakita ng pangalan ng device. Ang tunog mismo ay sa 【entity-Android¦canonical_name=Android】 Bluetooth mo dadaan — kaya after mo makita dito, i-pair mo rin sa Settings > Bluetooth para tumunog sa speaker, hindi sa phone.</div>
+</div>
+
+<input type="range" id="vol" min="0" max="100" value="85">
+<div class="grid2">
+<label>RENDER<select id="renderMode"><option value="auto">AUTO: GPU + CPU Fallback</option><option value="gpu">GPU ONLY: WebGL</option><option value="cpu">CPU ONLY: 2D</option></select></label>
+<label>QUALITY<select id="quality"><option value="high">HIGH (Buffy)</option><option value="balanced" selected>BALANCED (No Lag)</option><option value="lite">LITE (Low Phone)</option></select></label>
+<label>SENSITIVITY<input type="range" id="sens" min="20" max="200" value="100"></label>
+<label>SPEED<input type="range" id="speed" min="20" max="200" value="100"></label>
+<label>LED STYLE<select id="ledStyle"><option value="disco">Disco Rainbow</option><option value="fire">Fire Party</option><option value="ice">Ice Blue</option><option value="neon">Neon Pink</option></select></label>
+<label>STROBE<select id="strobe"><option value="off">Strobe: OFF</option><option value="low">Strobe: LOW</option><option value="high">Strobe: HIGH</option></select></label>
+</div>
+<div class="hint">MUSIC = MP3 • MIC = live • Tap = Flash • Double-tap = Fullscreen • Hide = ⚙️ sa upper right</div>
+<div class="row"><button id="btnFull">⛶ FULLSCREEN</button><button id="btnHide">👁 HIDE PANEL</button></div>
+</div></div>
+<div id="flash"></div>
+</div>
+<audio id="audio"></audio>
+<input type="file" id="fileInput" accept="audio/*" style="display:none">
+<script>
+PRINT_F="Led Party v2.2 Bluetooth | OKAY infinityinf/9999"; console.log(PRINT_F);
+const glCanvas=document.getElementById('gl'), cv=document.getElementById('cv'), cctx=cv.getContext('2d');
+const ledWall=document.getElementById('ledWall'), disco=document.getElementById('disco');
+const audio=document.getElementById('audio'), btnPlay=document.getElementById('btnPlay');
+const fileInput=document.getElementById('fileInput'), vol=document.getElementById('vol');
+const sensEl=document.getElementById('sens'), speedEl=document.getElementById('speed');
+const songEl=document.getElementById('song'), timeEl=document.getElementById('time'), mini=document.getElementById('mini');
+const flash=document.getElementById('flash'), modeLabel=document.getElementById('modeLabel'), fpsTag=document.getElementById('fpsTag');
+const btnSettings=document.getElementById('btnSettings'), centerEl=document.getElementById('center');
+let audioCtx, analyser, source, mode=0, hue=0, beat=0, lastBeat=0, useGPU=true, gl=null, glProg=null, uTime,uBeat,uHue,uBass,uRes, lastFrame=0, frameCount=0;
+const modes=['CIRCLE','BARS','WAVE','SPIRAL'];
+let leds=[], beams=[];
+for(let i=0;i<112;i++){let d=document.createElement('div');d.className='led';ledWall.appendChild(d);leds.push(d);}
+for(let i=0;i<6;i++){let b=document.createElement('div');b.className='beam';b.style.left=(8+i*16)+'%';disco.appendChild(b);beams.push(b);}
+for(let i=0;i<32;i++){mini.appendChild(document.createElement('i'));}
+
+// ===== WEBGL GPU =====
+function initWebGL(){try{gl=glCanvas.getContext('webgl',{antialias:false,alpha:false,powerPreference:'high-performance'});if(!gl)throw new Error('no webgl');
+const vs=`attribute vec2 p; void main(){gl_Position=vec4(p,0.,1.);}`;
+const fs=`precision mediump float; uniform float uTime,uBeat,uHue,uBass; uniform vec2 uRes; void main(){vec2 uv=(gl_FragCoord.xy/uRes-0.5)*vec2(uRes.x/uRes.y,1.0); float d=length(uv); float glow=0.22/(d+0.25); float ring=abs(sin(d*12.0-uTime*2.0+uBass*6.0))*0.08; vec3 col=vec3(0.); float h=uHue/360.0; col+=vec3(0.5+0.5*sin(6.2831*(h+uv.x*0.4+uTime*0.05)),0.5+0.5*sin(6.2831*(h+0.33+uv.y*0.4)),0.5+0.5*sin(6.2831*(h+0.66-d)))*(glow*0.55+ring+uBeat*0.25); col+=vec3(0.05,0.,0.15); gl_FragColor=vec4(col,1.);}`;
+function comp(t,s){let sh=gl.createShader(t);gl.shaderSource(sh,s);gl.compileShader(sh);return sh;}
+glProg=gl.createProgram();gl.attachShader(glProg,comp(gl.VERTEX_SHADER,vs));gl.attachShader(glProg,comp(gl.FRAGMENT_SHADER,fs));gl.linkProgram(glProg);gl.useProgram(glProg);
+let buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+let loc=gl.getAttribLocation(glProg,'p');gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
+uTime=gl.getUniformLocation(glProg,'uTime');uBeat=gl.getUniformLocation(glProg,'uBeat');uHue=gl.getUniformLocation(glProg,'uHue');uBass=gl.getUniformLocation(glProg,'uBass');uRes=gl.getUniformLocation(glProg,'uRes');return true;}catch(e){return false;}}
+function setRender(){let m=document.getElementById('renderMode').value;let q=document.getElementById('quality').value;
+if(m==='cpu')useGPU=false;else if(m==='gpu'){useGPU=initWebGL();}else{useGPU=initWebGL();}
+glCanvas.style.display=useGPU?'block':'none';cv.style.display=useGPU?'none':'block';fpsTag.textContent=useGPU?'GPU: WEBGL':'CPU: 2D CANVAS';
+if(q==='lite'){glCanvas.width=innerWidth*0.6;glCanvas.height=innerHeight*0.6;}else if(q==='balanced'){glCanvas.width=innerWidth*0.85;glCanvas.height=innerHeight*0.85;}else{glCanvas.width=innerWidth;glCanvas.height=innerHeight;}
+cv.width=innerWidth;cv.height=innerHeight;if(gl)gl.viewport(0,0,glCanvas.width,glCanvas.height);}
+document.getElementById('renderMode').onchange=setRender;document.getElementById('quality').onchange=setRender;addEventListener('resize',setRender);setRender();
+
+// ===== AUDIO =====
+function initAudio(){if(audioCtx)return;audioCtx=new (window.AudioContext||window.webkitAudioContext)();analyser=audioCtx.createAnalyser();analyser.fftSize=256;analyser.smoothingTimeConstant=.82;source=audioCtx.createMediaElementSource(audio);source.connect(analyser);analyser.connect(audioCtx.destination);}
+function fmt(s){if(!isFinite(s))return '00:00';let m=Math.floor(s/60),ss=Math.floor(s%60);return String(m).padStart(2,'0')+':'+String(ss).padStart(2,'0');}
+document.getElementById('btnFile').onclick=()=>fileInput.click();
+fileInput.onchange=e=>{let f=e.target.files[0];if(!f)return;initAudio();audioCtx.resume();audio.src=URL.createObjectURL(f);songEl.textContent='🎵 '+f.name;audio.play();btnPlay.textContent='⏸ PAUSE';};
+btnPlay.onclick=()=>{initAudio();audioCtx.resume();if(!audio.src){fileInput.click();return;}if(audio.paused){audio.play();btnPlay.textContent='⏸ PAUSE';}else{audio.pause();btnPlay.textContent='▶ PLAY';}};
+document.getElementById('btnMic').onclick=async()=>{try{initAudio();await audioCtx.resume();let s=await navigator.mediaDevices.getUserMedia({audio:true});audioCtx.createMediaStreamSource(s).connect(analyser);songEl.textContent='🎤 LIVE MIC ON';}catch(e){alert('Payagan mo mic.');}};
+document.getElementById('btnMode').onclick=()=>{mode=(mode+1)%modes.length;modeLabel.firstChild.textContent='MODE: '+modes[mode]+' • ';};
+document.getElementById('btnFull').onclick=()=>{if(!document.fullscreenElement)document.documentElement.requestFullscreen();else document.exitFullscreen();};
+let hidden=false;function showPanel(){hidden=false;centerEl.style.display='block';btnSettings.style.display='none';}function hidePanel(){hidden=true;centerEl.style.display='none';btnSettings.style.display='block';}
+document.getElementById('btnHide').onclick=()=>hidePanel();btnSettings.onclick=()=>showPanel();
+vol.oninput=()=>audio.volume=vol.value/100;audio.volume=.85;
+audio.ontimeupdate=()=>timeEl.textContent=fmt(audio.currentTime)+' / '+fmt(audio.duration);
+document.addEventListener('dblclick',()=>{if(!document.fullscreenElement)document.documentElement.requestFullscreen();});
+document.getElementById('stage').addEventListener('click',e=>{if(e.target.closest('button')||e.target.closest('input')||e.target.closest('select'))return;beat=1;flash.style.opacity=.3;setTimeout(()=>flash.style.opacity=0,90);});
+
+// ===== BLUETOOTH v2.2 =====
+const btBox=document.getElementById('btBox'), btList=document.getElementById('btList'), btStatus=document.getElementById('btStatus');
+let btDevices=[];
+function guessType(name){
+  let n=(name||'').toLowerCase();
+  if(n.includes('tv')||n.includes('samsung')&&n.includes('tv')||n.includes('lg')||n.includes('sony')&&n.includes('tv')) return '📺 TV Speaker';
+  if(n.includes('soundbar')||n.includes('sound bar')) return '🔊 Soundbar';
+  if(n.includes('earbud')||n.includes('buds')||n.includes('airpod')||n.includes('headphone')||n.includes('headset')) return '🎧 Headset / Earbuds';
+  if(n.includes('car')||n.includes('toyota')||n.includes('honda')) return '🚗 Car Speaker';
+  if(n.includes('jbl')||n.includes('marshall')||n.includes('bose')||n.includes('sony')||n.includes('anker')||n.includes('xiaomi')||n.includes('speaker')||n.includes('party')||n.includes('boom')) return '🔊 Bluetooth Speaker';
+  return '🔵 Bluetooth Device';
+}
+function renderBT(){
+  btList.innerHTML='';
+  if(btDevices.length===0){ btList.innerHTML='<div style="font-size:12px;opacity:.7">Walang nahanap pa. Pindutin SCAN.</div>'; return; }
+  btDevices.forEach((d,i)=>{
+    let div=document.createElement('div'); div.className='btItem';
+    div.innerHTML=`<div><b>${d.name||'Unknown Device'}</b><small>${d.type} • ID: ${String(d.id).slice(0,8)}...</small></div><button data-i="${i}">CONNECT</button>`;
+    div.querySelector('button').onclick=()=>{
+      btStatus.innerHTML=`✅ Napili mo: <b>${d.name}</b> (${d.type})<br>Ngayon, i-pair mo rin sya sa Android para tumunog sa speaker:<br>1. Buksan <b>Settings > Bluetooth</b> sa phone mo<br>2. Hanapin <b>${d.name}</b> at i-tap Pair<br>3. Balik dito at pindutin PLAY — sa speaker na tutunog, hindi sa phone.`;
+      // Try GATT connect kung kaya ng device, pero audio ay sa Android pa rin dadaan
+      if(d.device && d.device.gatt){ d.device.gatt.connect().then(()=>{ btStatus.innerHTML+=`<br>🔗 Web Bluetooth: Connected (GATT)`; }).catch(()=>{}); }
+    };
+    btList.appendChild(div);
+  });
+}
+document.getElementById('btnBT').onclick=()=>{ btBox.style.display = btBox.style.display==='block' ? 'none' : 'block'; if(btBox.style.display==='block') btBox.scrollIntoView({behavior:'smooth',block:'nearest'}); };
+document.getElementById('btnClearBT').onclick=()=>{ btDevices=[]; renderBT(); btStatus.textContent='Na-clear. Pindutin SCAN ulit.'; };
+document.getElementById('btnBTGuide').onclick=()=>{
+  alert('PAANO MARINIG SA SPEAKER, HINDI SA PHONE:\n\n1. Buksan Settings > Bluetooth sa phone mo\n2. I-ON Bluetooth\n3. I-ON din speaker / TV mo, i-pairing mode (madalas long-press Bluetooth button sa speaker)\n4. Sa phone, tap yung pangalan ng speaker > Pair\n5. Balik sa Led Party site, pindutin PLAY\n\nDapat sa speaker na tutunog. Kung sa phone pa rin, i-OFF mo muna phone speaker volume, o i-disconnect / reconnect mo Bluetooth mo.');
+};
+document.getElementById('btnScan').onclick=async()=>{
+  if(!navigator.bluetooth){ btStatus.innerHTML='❌ Hindi supported ng browser mo ang Web Bluetooth.<br>Gamitin mo <b>Chrome sa Android</b>. Tapos sa Android Settings > Bluetooth mo na lang i-pair yung speaker.'; return; }
+  btStatus.textContent='🔍 Nag-scan... Piliin mo yung speaker mo sa popup ni Chrome.';
+  try{
+    // Scan lahat ng nearby, para lumabas real name
+    let device = await navigator.bluetooth.requestDevice({ acceptAllDevices:true, optionalServices:['battery_service','device_information'] });
+    let name = device.name || 'Unknown Device';
+    // Iwas duplicate
+    if(!btDevices.find(x=>x.id===device.id)){
+      btDevices.push({ id: device.id, name: name, type: guessType(name), device: device });
+    }
+    btStatus.innerHTML=`✅ Nakita: <b>${name}</b> — ${guessType(name)}<br>Pindutin CONNECT sa baba, tapos i-pair mo rin sa Settings > Bluetooth para tumunog sa speaker.`;
+    renderBT();
+  }catch(e){
+    if(String(e).includes('cancel')||String(e).includes('User cancelled')) btStatus.textContent='Kinancel mo scan. Pindutin SCAN ulit.';
+    else btStatus.textContent='Hindi naka-scan: '+e.message+' — Try mo sa Chrome Android, naka-ON Bluetooth + Location.';
+  }
+};
+renderBT();
+
+function getData(){if(!analyser)return new Uint8Array(128).fill(12);let d=new Uint8Array(analyser.frequencyBinCount);analyser.getByteFrequencyData(d);return d;}
+function draw(t){
+requestAnimationFrame(draw);
+if(t-lastFrame<16) return; lastFrame=t;
+hue=(hue+.7*(speedEl.value/100))%360;
+let data=getData(),sens=sensEl.value/100,sum=0;for(let i=0;i<20;i++)sum+=data[i];let bass=sum/20/255;
+if(bass>.5&&Date.now()-lastBeat>220){beat=1;lastBeat=Date.now();}beat*=.92;
+let W=innerWidth,H=innerHeight,cx=W/2,cy=H*.48;
+if(useGPU&&gl){gl.uniform1f(uTime,t/1000);gl.uniform1f(uBeat,beat);gl.uniform1f(uHue,hue);gl.uniform1f(uBass,bass);gl.uniform2f(uRes,glCanvas.width,glCanvas.height);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);}
+else{ cctx.clearRect(0,0,W,H); let g=cctx.createRadialGradient(cx,cy,10,cx,cy,Math.max(W,H)*.7);g.addColorStop(0,`hsla(${hue},100%,60%,${.25+beat*.3})`);g.addColorStop(1,'transparent');cctx.fillStyle=g;cctx.fillRect(0,0,W,H); }
+if(frameCount%2===0){
+let style=document.getElementById('ledStyle').value;
+leds.forEach((led,i)=>{let v=data[i%data.length]/255*sens;let h2=style==='fire'?20+v*40:style==='ice'?190+v*40:style==='neon'?300+v*40:(hue+i*4)%360;let l=20+v*55+beat*20;led.style.background=`hsl(${h2} 100% ${l}%)`;led.style.boxShadow=`0 0 ${6+v*22}px hsl(${h2} 100% 60%)`;});
+beams.forEach((b,i)=>{b.style.transform=`rotate(${Math.sin(Date.now()*.001+i)*38}deg)`;b.style.opacity=.25+(data[i*5]/255)*.5+beat*.2;b.style.background=`linear-gradient(to bottom, hsl(${(hue+i*50)%360} 100% 60%), transparent)`;});
+}
+if(useGPU){ cv.style.display='block'; cv.style.zIndex=4; cctx.clearRect(0,0,W,H); } else { cctx.clearRect(0,0,W,H); }
+cctx.lineWidth=3; cctx.lineCap='round';
+if(modes[mode]==='CIRCLE'){for(let i=0;i<90;i++){let v=data[i]/255*sens;let a=(i/90)*Math.PI*2;let r1=90+beat*18,r2=90+beat*18+v*180;cctx.strokeStyle=`hsl(${(hue+i*3)%360} 100% 60%)`;cctx.beginPath();cctx.moveTo(cx+Math.cos(a)*r1,cy+Math.sin(a)*r1);cctx.lineTo(cx+Math.cos(a)*r2,cy+Math.sin(a)*r2);cctx.stroke();}
+cctx.beginPath();cctx.arc(cx,cy,72+beat*14,0,Math.PI*2);cctx.fillStyle=`hsla(${hue},100%,60%,.9)`;cctx.shadowBlur=20;cctx.shadowColor=`hsl(${hue} 100% 60%)`;cctx.fill();cctx.shadowBlur=0;cctx.fillStyle='#fff';cctx.font='bold 20px system-ui';cctx.textAlign='center';cctx.fillText('LED PARTY',cx,cy+7);}
+else if(modes[mode]==='BARS'){for(let i=0;i<64;i++){let v=data[i]/255*sens;let x=(i/64)*W;cctx.fillStyle=`hsl(${(hue+i*4)%360} 100% 60%)`;cctx.fillRect(x,H-140,W/64-3,v*130+beat*20);}}
+else if(modes[mode]==='WAVE'){cctx.beginPath();cctx.moveTo(0,cy);for(let i=0;i<128;i++){let y=cy+(data[i]/255-0.5)*260*sens;cctx.lineTo((i/128)*W,y);}cctx.strokeStyle=`hsl(${hue} 100% 60%)`;cctx.lineWidth=5;cctx.stroke();}
+else{for(let i=0;i<120;i++){let v=data[i%128]/255*sens;let a=i*.25+Date.now()*.001;let r=i*1.8+v*60;cctx.fillStyle=`hsl(${(hue+i*3)%360} 100% 60%)`;cctx.beginPath();cctx.arc(cx+Math.cos(a)*r,cy+Math.sin(a)*r,3+v*5,0,Math.PI*2);cctx.fill();}}
+let strobe=document.getElementById('strobe').value;if(strobe!=='off'&&beat>.9&&Math.random()>.5){flash.style.opacity=strobe==='high'?.5:.22;setTimeout(()=>flash.style.opacity=0,60);}
+[...mini.children].forEach((m,i)=>{m.style.height=(8+data[i]*.28*sens)+'px';});
+frameCount++;
+}
+requestAnimationFrame(draw);
+</script>
+
+<!-- PYTHON SERVER PINAGSAMA - COPY BILANG server.py
+PORT = 9999
+PRINT_F = "Led Party v2.2 Bluetooth | OKAY infinityinf/9999"
+import http.server, socketserver
+PORT = 9999
+print(PRINT_F)
+print(f"Server: http://localhost:{PORT}/index.html")
+with socketserver.TCPServer(("", PORT), http.server.SimpleHTTPRequestHandler) as httpd:
+    httpd.serve_forever()
+END PYTHON -->
+</body>
+</html>
